@@ -1,52 +1,455 @@
-<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<title>EchoLearn • Chapter tutor</title>
-<style>
-*{box-sizing:border-box}body{margin:auto;background:#f6f6ef;color:#163c38;font:16px/1.55 system-ui;max-width:820px;padding:24px}header,form{display:flex;align-items:center;gap:12px}header{justify-content:space-between;border-bottom:1px solid #ccd8cd;padding-bottom:18px}strong{font-size:22px}button,label{background:#125f54;color:white;cursor:pointer;border-radius:16px;padding:12px 18px;border:0;font:inherit}button:disabled{opacity:.55}h1{font:clamp(36px,7vw,60px)/1.08 Georgia;margin:52px 0 16px;letter-spacing:-1.5px}small,summary{color:#48716c}article,form{background:white;border-radius:22px;padding:20px;margin:18px 0;box-shadow:0 4px 18px #10281d08}.user{background:#daeee2;margin-left:auto;width:fit-content;max-width:85%}article{overflow-wrap:anywhere;white-space:pre-wrap}img{width:100%;max-width:480px;display:block;margin:auto}figure{text-align:center;background:#f0f8f3;border-radius:16px;margin:18px 0;padding:12px}summary{cursor:pointer}details{margin-top:12px;font-size:14px}form{position:sticky;bottom:10px;padding:10px;border:1px solid #dce3da}input{flex:1;min-width:0;border:none;padding:12px;font:inherit}#status{display:block;margin:18px 0}label:focus-within{outline:3px solid orange}
-</style>
-<header><strong>◖))) EchoLearn</strong><label>+ Upload PDF<input id="pdf" type="file" accept=".pdf" style="position:absolute;width:1px;opacity:0;padding:0"></label></header>
-<section id="intro"><h1>What would you like<br>to understand?</h1>Upload a chapter to ask questions and check the passages behind each answer. Sound topics can also include diagrams.</section>
-<small id="status" role="status">Choose a PDF first, or type a question and press Ask to select one.</small>
-<main aria-live="polite"></main>
-<form><input id="question" aria-label="Question" required maxlength="600" placeholder="How does a bell produce sound?"><button>Ask ↑</button></form>
-<script>
-const el=s=>document.querySelector(s), log=el('main'),state=el('#status'),file=el('#pdf'),q=el('#question')
-let topic,title,pending=false
-function add(parent,tag,text){const n=document.createElement(tag);n.textContent=text;parent.append(n);return n}
-async function post(url,body){
- if(location.protocol==='file:')throw Error('Open http://127.0.0.1:8787 instead of opening the HTML file.')
- let r
- try{r=await fetch(url,{method:'POST',body,signal:AbortSignal.timeout(240000)})}
- catch(e){throw Error(e.name==='TimeoutError'?'Request timed out. Check Ollama and retry.':'Cannot reach EchoLearn. Start the server and open http://127.0.0.1:8787.')}
- const data=await r.json()
- if(!r.ok)throw Error(data.error)
- return data
-}
-function busy(b){file.disabled=b;el('button').disabled=b;el('button').textContent=b?'Working…':'Ask ↑';q.disabled=b}
-file.oncancel=()=>{pending=false;state.textContent='Choose a PDF to answer your question. Your text is saved below.'}
-el('label').onclick=e=>{if(e.target!==file)pending=false}
-file.onchange=async()=>{
- const f=file.files[0];if(!f)return
- busy(true);state.textContent='Reading pages and building the search index…'
- try{const d=await post('/upload',f);topic=d.topicId;log.replaceChildren();el('#intro').hidden=true
- title=f.name+' · '+d.count+' passages';state.textContent=title}
- catch(e){state.textContent=e.message;topic=null;log.replaceChildren()}
- finally{file.value='';busy(false);q.focus()}
- const sendNow=pending&&topic&&q.value.trim()
- pending=false
- if(sendNow)el('form').requestSubmit()
-}
-el('form').onsubmit=async e=>{
- e.preventDefault();if(!q.value.trim()||q.disabled)return
- if(!topic){
-   state.textContent='Choose your chapter PDF. Your question will send once it is ready.'
-   pending=true;file.click();return
- }
- const question=q.value;add(log,'article',question).className='user';q.value='';busy(true)
- const a=add(log,'article','Searching your chapter…');a.scrollIntoView()
- try{const d=await post('/chat',JSON.stringify({topicId:topic,question}));a.textContent=d.answer
- if(d.image){const f=add(a,'figure',d.image.title),img=add(f,'img','');img.src=d.image.filename;img.alt=d.image.description}
- if(d.sources.length){const box=add(a,'details','');add(box,'summary','Check retrieved passages')
- for(const s of d.sources)add(box,'p','Page '+s.page+' · similarity '+s.score.toFixed(2)+'\n'+s.text)}}
- catch(e){a.textContent=e.message;q.value=question}finally{busy(false);q.focus()}
-}
-</script></html>
+<!doctype html>
+<html lang="en">
+  <meta charset="utf-8" /><meta
+    name="viewport"
+    content="width=device-width, initial-scale=1"
+  />
+  <title>EchoLearn • Chapter tutor</title>
+  <style>
+    * {
+      box-sizing: border-box;
+    }
+    body {
+      margin: auto;
+      background: #f6f6ef;
+      color: #163c38;
+      font: 16px/1.55 system-ui;
+      max-width: 820px;
+      padding: 24px;
+    }
+    header,
+    form {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+    header {
+      justify-content: space-between;
+      border-bottom: 1px solid #ccd8cd;
+      padding-bottom: 18px;
+    }
+    strong {
+      font-size: 22px;
+    }
+    button,
+    label {
+      background: #125f54;
+      color: white;
+      cursor: pointer;
+      border-radius: 16px;
+      padding: 12px 18px;
+      border: 0;
+      font: inherit;
+    }
+    button:disabled {
+      opacity: 0.55;
+    }
+    h1 {
+      font: clamp(36px, 7vw, 60px)/1.08 Georgia;
+      margin: 52px 0 16px;
+      letter-spacing: -1.5px;
+    }
+    small,
+    summary {
+      color: #48716c;
+    }
+    article,
+    form {
+      background: white;
+      border-radius: 22px;
+      padding: 20px;
+      margin: 18px 0;
+      box-shadow: 0 4px 18px #10281d08;
+    }
+    .user {
+      background: #daeee2;
+      margin-left: auto;
+      width: fit-content;
+      max-width: 85%;
+    }
+    article {
+      overflow-wrap: anywhere;
+      white-space: pre-wrap;
+    }
+    img {
+      width: 100%;
+      max-width: 480px;
+      display: block;
+      margin: auto;
+    }
+    figure {
+      text-align: center;
+      background: #f0f8f3;
+      border-radius: 16px;
+      margin: 18px 0;
+      padding: 12px;
+    }
+    summary {
+      cursor: pointer;
+    }
+    details {
+      margin-top: 12px;
+      font-size: 14px;
+    }
+    form {
+      position: sticky;
+      bottom: 10px;
+      padding: 10px;
+      border: 1px solid #dce3da;
+    }
+    input {
+      flex: 1;
+      min-width: 0;
+      border: none;
+      padding: 12px;
+      font: inherit;
+    }
+    #status {
+      display: block;
+      margin: 18px 0;
+    }
+    label:focus-within {
+      outline: 3px solid orange;
+    }
+    body {
+      max-width: 900px;
+      background: #f5f7f4;
+      color: #153b36;
+    }
+    header {
+      padding: 8px 0 20px;
+    }
+    strong {
+      letter-spacing: -1px;
+    }
+    strong span {
+      color: #127664;
+      margin-right: 9px;
+    }
+    #intro {
+      position: relative;
+      background: #103e38;
+      color: #fafff7;
+      padding: clamp(24px, 5vw, 50px);
+      border-radius: 26px;
+      overflow: hidden;
+      margin-top: 28px;
+    }
+    #intro svg {
+      position: absolute;
+      right: -4%;
+      width: 44%;
+      top: 0;
+      height: 100%;
+    }
+    h1 {
+      font-size: clamp(38px, 5vw, 57px);
+      margin: 24px 0 16px;
+    }
+    #intro p {
+      color: #d1e8dd;
+      max-width: 59%;
+      margin: 0;
+    }
+    #intro b,
+    article:before {
+      font: 700 11px system-ui;
+      letter-spacing: 1.7px;
+      color: #c1ec95;
+    }
+    article:before {
+      display: block;
+      content: "ECHOLEARN";
+      color: #39786c;
+      margin-bottom: 10px;
+    }
+    article.user:before {
+      content: "YOU";
+    }
+    #status {
+      overflow-wrap: anywhere;
+    }
+    article,
+    form {
+      border: 1px solid #dce5df;
+      box-shadow: 0 6px 20px #143e3508;
+    }
+    form {
+      box-shadow: 0 8px 30px #143e3512;
+    }
+    form:focus-within {
+      border-color: #127664;
+    }
+    summary {
+      font-weight: 600;
+      padding: 12px 0;
+      border-top: 1px solid #dce5df;
+    }
+    details p {
+      max-height: 180px;
+      overflow: auto;
+      background: #f6f8f6;
+      padding: 14px;
+      border-radius: 12px;
+    }
+    figure {
+      font-weight: 600;
+    }
+    button:hover,
+    label:hover {
+      background: #0c483f;
+    }
+    #examples {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+    #examples button {
+      background: transparent;
+      border: 1px solid #b9cfc6;
+      color: #155449;
+      font-size: 14px;
+      padding: 8px 14px;
+    }
+    #examples button:hover {
+      background: #e2efe8;
+    }
+    @media (max-width: 650px) {
+      body {
+        padding: 12px;
+      }
+      #intro svg {
+        display: none;
+      }
+      #intro p {
+        max-width: none;
+      }
+      strong {
+        font-size: 18px;
+      }
+      label,
+      button {
+        font-size: 14px;
+        padding: 11px;
+      }
+      article {
+        padding: 16px;
+      }
+    }
+  </style>
+  <header>
+    <strong><span>◖)))</span>EchoLearn</strong
+    ><label
+      >+ Upload PDF<input
+        id="pdf"
+        type="file"
+        accept=".pdf"
+        style="position: absolute; width: 1px; opacity: 0; padding: 0"
+    /></label>
+  </header>
+  <section id="intro">
+    <svg
+      viewBox="0 0 360 300"
+      aria-hidden="true"
+      fill="none"
+      stroke="#b8ef9b"
+      stroke-width="1.2"
+    >
+      <path d="M0 155 Q90 140 165 150 T360 100" />
+      <path d="M0 155 Q90 134 165 150 T360 106" />
+      <path d="M0 155 Q90 128 165 150 T360 112" />
+      <path d="M0 155 Q90 122 165 150 T360 118" />
+      <path d="M0 155 Q90 116 165 150 T360 124" />
+      <path d="M0 155 Q90 110 165 150 T360 130" />
+      <path d="M0 155 Q90 104 165 150 T360 136" />
+      <path d="M0 155 Q90 98 165 150 T360 142" />
+      <path d="M0 155 Q90 92 165 150 T360 148" />
+      <path d="M0 155 Q90 86 165 150 T360 154" />
+      <path d="M0 155 Q90 80 165 150 T360 160" />
+      <path d="M0 155 Q90 74 165 150 T360 166" />
+      <path d="M0 155 Q90 68 165 150 T360 172" />
+      <path d="M0 155 Q90 62 165 150 T360 178" />
+      <path d="M0 155 Q90 56 165 150 T360 184" />
+      <path d="M0 155 Q90 50 165 150 T360 190" />
+      <path d="M0 155 Q90 44 165 150 T360 196" />
+      <path d="M0 155 Q90 38 165 150 T360 202" />
+      <path d="M0 155 Q90 32 165 150 T360 208" />
+      <path d="M0 155 Q90 26 165 150 T360 214" />
+      <path d="M0 155 Q90 20 165 150 T360 220" />
+      <path d="M0 155 Q90 14 165 150 T360 226" />
+      <path d="M0 155 Q90 8 165 150 T360 232" />
+      <path d="M0 155 Q90 2 165 150 T360 238" />
+      <path d="M0 155 Q90 -4 165 150 T360 244" />
+      <path d="M0 155 Q90 -10 165 150 T360 250" />
+      <path d="M0 155 Q90 -16 165 150 T360 256" />
+      <path d="M0 155 Q90 -22 165 150 T360 262" />
+      <path d="M0 155 Q90 -28 165 150 T360 268" />
+      <path d="M0 155 Q90 -34 165 150 T360 274" /></svg
+    ><b>LOCAL AI TUTOR</b>
+    <h1>Ask your chapter.<br />See the evidence.</h1>
+    <p>
+      Upload a text-based PDF to get answers with page references. Six diagrams
+      illustrate the Sound chapter.
+    </p>
+  </section>
+  <small id="status" role="status"
+    >Choose a PDF first, or type a question and press Ask to select one.</small
+  >
+  <div id="examples">
+    <button>How do vocal cords work?</button><button>What is an echo?</button
+    ><button>Explain rarefaction.</button>
+  </div>
+  <main aria-live="polite"></main>
+  <form>
+    <input
+      id="question"
+      aria-label="Question"
+      required
+      maxlength="600"
+      placeholder="How does a bell produce sound?"
+    /><button>Ask ↑</button>
+  </form>
+  <script>
+    const el = (s) => document.querySelector(s),
+      log = el("main"),
+      state = el("#status"),
+      file = el("#pdf"),
+      q = el("#question");
+    let topic,
+      title,
+      pending = false;
+    el("#examples").onclick = (e) => {
+      if (e.target.tagName === "BUTTON" && !q.disabled) {
+        q.value = e.target.textContent;
+        q.focus();
+      }
+    };
+    function add(parent, tag, text) {
+      const n = document.createElement(tag);
+      n.textContent = text;
+      parent.append(n);
+      return n;
+    }
+    async function post(url, body) {
+      if (location.protocol === "file:")
+        throw Error(
+          "Open http://127.0.0.1:8787 instead of opening the HTML file.",
+        );
+      let r;
+      try {
+        r = await fetch(url, {
+          method: "POST",
+          body,
+          signal: AbortSignal.timeout(240000),
+        });
+      } catch (e) {
+        throw Error(
+          e.name === "TimeoutError"
+            ? "Request timed out. Check Ollama and retry."
+            : "Cannot reach EchoLearn. Start the server and open http://127.0.0.1:8787.",
+        );
+      }
+      const data = await r.json();
+      if (!r.ok) throw Error(data.error);
+      return data;
+    }
+    function busy(b) {
+      file.disabled = b;
+      el("form button").disabled = b;
+      el("form button").textContent = b ? "Working…" : "Ask ↑";
+      q.disabled = b;
+    }
+    file.oncancel = () => {
+      pending = false;
+      state.textContent =
+        "Choose a PDF to answer your question. Your text is saved below.";
+    };
+    el("label").onclick = (e) => {
+      if (e.target !== file) pending = false;
+    };
+    file.onchange = async () => {
+      const f = file.files[0];
+      if (!f) return;
+      busy(true);
+      state.textContent = "Reading pages and building the search index…";
+      try {
+        const d = await post("/upload", f);
+        topic = d.topicId;
+        log.replaceChildren();
+        el("#intro").hidden = true;
+        el("#examples").style.display = "none";
+        title = f.name + " · " + d.count + " passages";
+        state.textContent = title;
+      } catch (e) {
+        state.textContent = e.message;
+        topic = null;
+        log.replaceChildren();
+        el("#intro").hidden = false;
+        el("#examples").style.display = "";
+      } finally {
+        file.value = "";
+        busy(false);
+        q.focus();
+      }
+      const sendNow = pending && topic && q.value.trim();
+      pending = false;
+      if (sendNow) el("form").requestSubmit();
+    };
+    el("form").onsubmit = async (e) => {
+      e.preventDefault();
+      if (!q.value.trim() || q.disabled) return;
+      if (!topic) {
+        state.textContent =
+          "Choose your chapter PDF. Your question will send once it is ready.";
+        pending = true;
+        file.click();
+        return;
+      }
+      const question = q.value;
+      add(log, "article", question).className = "user";
+      q.value = "";
+      busy(true);
+      const a = add(log, "article", "Searching your chapter…");
+      a.scrollIntoView();
+      try {
+        const d = await post(
+          "/chat",
+          JSON.stringify({ topicId: topic, question }),
+        );
+        a.textContent = d.answer;
+        if (d.image) {
+          const f = add(a, "figure", d.image.title),
+            img = add(f, "img", "");
+          img.src = d.image.filename;
+          img.alt = d.image.description;
+        }
+        if (d.sources.length) {
+          const box = add(a, "details", "");
+          add(
+            box,
+            "summary",
+            "View " + d.sources.length + " retrieved passages",
+          );
+          for (const s of d.sources)
+            add(
+              box,
+              "p",
+              "Page " +
+                s.page +
+                " · similarity " +
+                s.score.toFixed(2) +
+                "\n" +
+                s.text,
+            );
+        }
+      } catch (e) {
+        a.textContent = e.message;
+        q.value = question;
+      } finally {
+        busy(false);
+        q.focus({ preventScroll: true });
+        a.scrollIntoView({ block: "start" });
+      }
+    };
+  </script>
+</html>
