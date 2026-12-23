@@ -2,6 +2,8 @@
 
 Ask questions about a text-based chapter PDF and inspect the passages behind the answer. Six original diagrams cover **Sound**. Other chapters have no dedicated diagram collection. All inference runs locally through Ollama.
 
+**[Watch the EchoLearn demo (1m 22s)](https://raw.githubusercontent.com/achavan7/EchoLearn-AI/main/EchoLearn-demo.mp4)** · PDF upload, illustrated answers, page references and guardrails.
+
 ![Animation showing a plucked rubber band vibrating between two fixed ends](example.gif)
 
 *Illustration of a live answer from page 2. The app displays a still diagram.*
