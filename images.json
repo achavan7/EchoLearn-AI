@@ -1,0 +1,67 @@
+[
+  {
+    "id": "img_0",
+    "title": "A vibrating bell",
+    "filename": "figure0.svg",
+    "keywords": [
+      "bell",
+      "clapper"
+    ],
+    "description": "A clapper strikes the bell and the metal vibrates."
+  },
+  {
+    "id": "img_1",
+    "title": "A plucked rubber band",
+    "filename": "figure1.svg",
+    "keywords": [
+      "rubber band",
+      "plucked"
+    ],
+    "description": "A stretched elastic band moves back and forth."
+  },
+  {
+    "id": "img_2",
+    "title": "Vocal cords",
+    "filename": "figure2.svg",
+    "keywords": [
+      "voice",
+      "vocal cord",
+      "larynx"
+    ],
+    "description": "Air from the lungs moves through the gap between vocal folds."
+  },
+  {
+    "id": "img_3",
+    "title": "What vibrates in an instrument?",
+    "filename": "figure3.svg",
+    "keywords": [
+      "guitar",
+      "flute",
+      "drum",
+      "instrument"
+    ],
+    "description": "Strings, air columns and membranes vibrate."
+  },
+  {
+    "id": "img_4",
+    "title": "Compression and rarefaction",
+    "filename": "figure4.svg",
+    "keywords": [
+      "compression",
+      "rarefaction",
+      "longitudinal"
+    ],
+    "description": "Dense and sparse regions of particles in air."
+  },
+  {
+    "id": "img_5",
+    "title": "Reflection of sound",
+    "filename": "figure5.svg",
+    "keywords": [
+      "reflection",
+      "echo",
+      "reflected"
+    ],
+    "description": "Sound reflects from a hard surface at equal angles."
+  }
+]
