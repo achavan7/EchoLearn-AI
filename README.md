@@ -2,6 +2,10 @@
 
 Ask questions about a text-based chapter PDF and inspect the passages behind the answer. Six original diagrams cover **Sound**. Other chapters have no dedicated diagram collection. All inference runs locally through Ollama.
 
+![Animation showing a plucked rubber band vibrating between two fixed ends](example.gif)
+
+*Illustration of a live answer from page 2. The app displays a still diagram.*
+
 ## Run locally
 
 Use Node.js 22.18 or later and a running Ollama installation. Download both models once.
